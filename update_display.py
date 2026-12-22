@@ -1,4 +1,5 @@
-import datetime
+import datetime, json, time
+from dataclasses import asdict
 
 from dotenv import load_dotenv, find_dotenv
 from pytz import timezone
@@ -32,10 +33,23 @@ if __name__ == "__main__":
         special_logger(f"Could not get calendar data exception={e}")
 
     def fetch_weather(gridpoint_endpoint):
+        location = gridpoint_endpoint.split("/")[-1].replace(",", "_")
+        weather_file = f"weather_{location}.json"
         try:
-            return get_hourly_weather(gridpoint_endpoint)
+            current_weather = get_hourly_weather(gridpoint_endpoint)
+            with open(weather_file, "w") as f:
+                json.dump({"weather": asdict(current_weather), "time": time.time()}, f)
+            return current_weather
         except Exception as e:
             special_logger(f"Could not get weather data exception={e}")
+            try:
+                with open(weather_file, "r") as f:
+                    data = json.loads(f.read())
+                    # it's less than 20 minutes old
+                    if time.time() - data["time"] < 1200:
+                        return WeatherData(**data["weather"])
+            except Exception:
+                pass
             return WeatherData(
                 currently_icon="clear_day",
                 summary="I am broken",
@@ -68,4 +82,3 @@ if __name__ == "__main__":
     else:
         low_power_banner.replace_banner(weather=low_power_weather)
         rc_banner.replace_banner(weather=weather)
-
